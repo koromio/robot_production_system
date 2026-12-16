@@ -1,0 +1,74 @@
+erDiagram
+    CUSTOMER ||--o{ SALES_ORDER : submits
+    SALES_ORDER ||--|{ ORDER_DETAIL : contains
+    ITEM ||--o{ ORDER_DETAIL : ordered
+    ITEM ||--o{ BOM : parent
+    ITEM ||--o{ BOM : component
+    ITEM ||--o{ ROUTING : has
+    PROCESS ||--o{ ROUTING : included
+    ORDER_DETAIL ||--o{ PRODUCTION_ORDER : produces
+    ITEM ||--o| INVENTORY : stored
+    ITEM ||--o{ INVENTORY_TRANSACTION : movement
+
+    CUSTOMER {
+      int customer_id PK
+      string customer_name
+      string contact
+      string phone
+    }
+    SALES_ORDER {
+      int order_id PK
+      int customer_id FK
+      date order_date
+      date delivery_date
+      string status
+    }
+    ORDER_DETAIL {
+      int detail_id PK
+      int order_id FK
+      int item_id FK
+      int quantity
+      decimal unit_price
+    }
+    ITEM {
+      int item_id PK
+      string item_code
+      string item_name
+      string item_type
+    }
+    BOM {
+      int bom_id PK
+      int parent_item_id FK
+      int child_item_id FK
+      decimal quantity
+    }
+    PROCESS {
+      int process_id PK
+      string process_name
+      decimal standard_hours
+    }
+    ROUTING {
+      int routing_id PK
+      int item_id FK
+      int process_id FK
+      int sequence_no
+    }
+    PRODUCTION_ORDER {
+      int production_id PK
+      int detail_id FK
+      int planned_quantity
+      int completed_quantity
+      string status
+    }
+    INVENTORY {
+      int inventory_id PK
+      int item_id FK
+      decimal quantity
+      decimal safety_stock
+    }
+    INVENTORY_TRANSACTION {
+      int transaction_id PK
+      int item_id FK
+      string transaction_type
+      decimal quantity
+    }
