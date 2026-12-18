@@ -1,3 +1,7 @@
 __pycache__/
 分析.md
 reports/
+build/机械产品生产管理系统/
+dist/机械产品生产管理系统/
+dist/
+工业机器人生产管理系统.spec

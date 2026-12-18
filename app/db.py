@@ -1,26 +1,56 @@
 from pathlib import Path
+import sys
+import shutil
 import sqlite3
 from datetime import date, timedelta
 
-ROOT = Path(__file__).resolve().parents[1]
-DB_PATH = ROOT / "database" / "robot_production.db"
-SCHEMA_PATH = ROOT / "database" / "schema.sql"
+# 判断程序运行环境
+if getattr(sys, "frozen", False):
+    # 打包后：数据库放在 EXE 同级目录
+    APP_DIR = Path(sys.executable).resolve().parent
+
+    # PyInstaller 解压资源所在目录
+    RESOURCE_DIR = Path(sys._MEIPASS)
+else:
+    # 开发环境：项目根目录
+    APP_DIR = Path(__file__).resolve().parents[1]
+    RESOURCE_DIR = APP_DIR
+
+
+# 外置数据库路径：始终位于 EXE 同级 database 文件夹
+DB_DIR = APP_DIR / "database"
+DB_PATH = DB_DIR / "robot_production.db"
+
+# SQL 建表文件可以随程序一起打包
+SCHEMA_PATH = RESOURCE_DIR / "database" / "schema.sql"
+
 
 def connect():
+    DB_DIR.mkdir(parents=True, exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
+
 def initialize_database():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = connect()
-    conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-    count = conn.execute("SELECT COUNT(*) FROM customer").fetchone()[0]
-    if count == 0:
-        seed_demo_data(conn)
-    conn.commit()
-    conn.close()
+    DB_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 如果数据库不存在，创建新数据库并初始化
+    if not DB_PATH.exists():
+        conn = connect()
+        try:
+            conn.executescript(
+                SCHEMA_PATH.read_text(encoding="utf-8")
+            )
+            seed_demo_data(conn)
+            conn.commit()
+        finally:
+            conn.close()
+    else:
+        # 已有数据库不重新初始化，避免覆盖用户数据
+        pass
 
 def seed_demo_data(conn):
     customers = [
