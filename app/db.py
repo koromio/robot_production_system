@@ -1,6 +1,6 @@
 from pathlib import Path
 import sys
-import shutil
+# import shutil
 import sqlite3
 from datetime import date, timedelta
 
@@ -26,6 +26,12 @@ SCHEMA_PATH = RESOURCE_DIR / "database" / "schema.sql"
 
 
 def connect():
+    """
+    连接到数据库，确保数据库目录存在。
+
+    Returns:
+        sqlite3.Connection: 数据库连接对象。
+    """
     DB_DIR.mkdir(parents=True, exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
@@ -35,6 +41,9 @@ def connect():
 
 
 def initialize_database():
+    """
+    初始化数据库，创建数据库文件并执行 schema.sql 脚本。
+    """
     DB_DIR.mkdir(parents=True, exist_ok=True)
 
     # 如果数据库不存在，创建新数据库并初始化
@@ -46,6 +55,7 @@ def initialize_database():
             )
             seed_demo_data(conn)
             conn.commit()
+        #保证连接一定被关闭
         finally:
             conn.close()
     else:
@@ -53,6 +63,9 @@ def initialize_database():
         pass
 
 def seed_demo_data(conn):
+    """
+    向数据库中插入演示数据。
+    """
     customers = [
         ("华东自动化设备有限公司","张工","13800000001","上海市"),
         ("智造科技（苏州）有限公司","李工","13800000002","苏州市"),
@@ -104,34 +117,102 @@ def seed_demo_data(conn):
 
 # 以下函数是 SQLite 环境下的“存储过程式”业务封装，均使用参数化 SQL 和事务。
 def add_customer(name, contact="", phone="", address=""):
+    """
+    向数据库中添加客户信息。
+
+    Args:
+        name (str): 客户名称。
+        contact (str): 联系人。
+        phone (str): 电话号码。
+        address (str): 地址。
+    """
     with connect() as c:
         c.execute("INSERT INTO customer(customer_name,contact,phone,address) VALUES(?,?,?,?)",
                   (name,contact,phone,address))
 
 def update_customer(customer_id, name, contact, phone, address):
+    """
+    更新客户信息。
+
+    Args:
+        customer_id (int): 客户ID。
+        name (str): 客户名称。
+        contact (str): 联系人。
+        phone (str): 电话号码。
+        address (str): 地址。
+    """
     with connect() as c:
         c.execute("""UPDATE customer SET customer_name=?,contact=?,phone=?,address=?
                      WHERE customer_id=?""",(name,contact,phone,address,customer_id))
 
 def delete_customer(customer_id):
+    """
+    删除客户信息。
+
+    Args:
+        customer_id (int): 客户ID。
+    """
     with connect() as c:
         c.execute("DELETE FROM customer WHERE customer_id=?",(customer_id,))
 
 def add_item(code, name, kind, spec, unit, cost):
+    """
+    向数据库中添加物品信息。
+
+    Args:
+        code (str): 物品代码。
+        name (str): 物品名称。
+        kind (str): 物品类型。
+        spec (str): 规格。
+        unit (str): 单位。
+        cost (float): 单价。
+    """
     with connect() as c:
         c.execute("""INSERT INTO item(item_code,item_name,item_type,specification,unit,unit_cost)
                      VALUES(?,?,?,?,?,?)""",(code,name,kind,spec,unit,cost))
 
 def update_item(item_id, code, name, kind, spec, unit, cost):
+    """
+    更新物品信息。
+
+    Args:
+        item_id (int): 物品ID。
+        code (str): 物品代码。
+        name (str): 物品名称。
+        kind (str): 物品类型。
+        spec (str): 规格。
+        unit (str): 单位。
+        cost (float): 单价。
+    """
     with connect() as c:
         c.execute("""UPDATE item SET item_code=?,item_name=?,item_type=?,specification=?,unit=?,unit_cost=?
                      WHERE item_id=?""",(code,name,kind,spec,unit,cost,item_id))
 
 def delete_item(item_id):
+    """
+    删除物品信息。
+
+    Args:
+        item_id (int): 物品ID。
+    """
     with connect() as c:
         c.execute("DELETE FROM item WHERE item_id=?",(item_id,))
 
 def create_order(customer_id, item_id, quantity, unit_price, delivery_date, remark=""):
+    """
+    创建销售订单。
+
+    Args:
+        customer_id (int): 客户ID。
+        item_id (int): 物品ID。
+        quantity (int): 数量。
+        unit_price (float): 单价。
+        delivery_date (str): 交货日期。
+        remark (str): 备注。
+
+    Returns:
+        int: 订单ID。
+    """
     with connect() as c:
         cur = c.execute("""INSERT INTO sales_order(customer_id,order_date,delivery_date,status,remark)
                            VALUES(?,date('now','localtime'),?,'待排产',?)""",
@@ -142,11 +223,27 @@ def create_order(customer_id, item_id, quantity, unit_price, delivery_date, rema
         return cur.lastrowid
 
 def create_production(detail_id, planned_qty, end_date):
+    """
+    创建生产订单。
+
+    Args:
+        detail_id (int): 订单详情ID。
+        planned_qty (int): 计划数量。
+        end_date (str): 结束日期。
+    """
     with connect() as c:
         c.execute("""INSERT INTO production_order(detail_id,planned_quantity,plan_end_date,status)
                      VALUES(?,?,?,'未开始')""",(detail_id,planned_qty,end_date))
 
 def update_production(production_id, completed, status):
+    """
+    更新生产订单。
+
+    Args:
+        production_id (int): 生产订单ID。
+        completed (int): 已完成数量。
+        status (str): 状态。
+    """
     with connect() as c:
         row = c.execute("SELECT planned_quantity FROM production_order WHERE production_id=?",
                         (production_id,)).fetchone()
@@ -159,6 +256,15 @@ def update_production(production_id, completed, status):
                      WHERE production_id=?""",(completed,status,production_id))
 
 def add_inventory_transaction(item_id, kind, quantity, note=""):
+    """
+    添加入库事务。
+
+    Args:
+        item_id (int): 物品ID。
+        kind (str): 事务类型。
+        quantity (int): 数量。
+        note (str): 备注。
+    """
     if quantity <= 0:
         raise ValueError("出入库数量必须大于 0")
     with connect() as c:
@@ -166,10 +272,30 @@ def add_inventory_transaction(item_id, kind, quantity, note=""):
                      VALUES(?,?,?,?)""",(item_id,kind,quantity,note))
 
 def fetch_all(sql, params=()):
+    """
+    执行 SQL 查询并返回所有结果。
+
+    Args:
+        sql (str): SQL 语句。
+        params (tuple): SQL 语句中的参数。
+
+    Returns:
+        list: 查询结果的列表。
+    """
     with connect() as c:
         return [dict(r) for r in c.execute(sql,params).fetchall()]
 
 def fetch_one(sql, params=()):
+    """
+    执行 SQL 查询并返回单个结果。
+
+    Args:
+        sql (str): SQL 语句。
+        params (tuple): SQL 语句中的参数。
+
+    Returns:
+        dict: 查询结果的字典。
+    """
     with connect() as c:
         row = c.execute(sql,params).fetchone()
         return dict(row) if row else None

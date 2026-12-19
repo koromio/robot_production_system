@@ -1,5 +1,5 @@
 import csv
-from pathlib import Path
+# from pathlib import Path
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel,
@@ -12,12 +12,38 @@ from datetime import date, timedelta
 from . import db
 
 class RecordDialog(QDialog):
+    """
+    通用记录编辑对话框。
+
+    根据传入的字段配置动态生成表单，支持文本框、下拉框、
+    整数输入框和浮点数输入框。
+
+    Attributes:
+        values (dict): 保存字段名称与对应输入控件的映射关系。
+    """
     def __init__(self, title, fields, parent=None):
+        """
+        初始化记录编辑对话框。
+
+        Args:
+            title (str): 对话框标题。
+            fields (list): 表单字段配置，每个元素包含：
+                - key: 字段名称
+                - label: 字段显示标签
+                - kind: 输入控件类型
+                - options: 下拉框选项
+            parent (QWidget, optional): 父窗口，默认为 None。
+        """
         super().__init__(parent)
+
         self.setWindowTitle(title)
         self.values = {}
+
+        #创建主布局
         layout = QVBoxLayout(self)
         form = QFormLayout()
+
+        # 遍历字段配置，创建输入控件并添加到表单布局
         for key, label, kind, options in fields:
             if kind == "combo":
                 w = QComboBox()
@@ -28,15 +54,34 @@ class RecordDialog(QDialog):
                 w = QDoubleSpinBox(); w.setRange(0, 100000000); w.setDecimals(2)
             else:
                 w = QLineEdit()
+
+            # 保存控件到 values 字典
             self.values[key] = w
+
+            # 将控件添加到表单布局
             form.addRow(label, w)
+
         layout.addLayout(form)
+
+        # 添加按钮布局
         buttons = QHBoxLayout()
-        ok = QPushButton("确定"); cancel = QPushButton("取消")
-        ok.clicked.connect(self.accept); cancel.clicked.connect(self.reject)
-        buttons.addWidget(ok); buttons.addWidget(cancel); layout.addLayout(buttons)
+        ok = QPushButton("确定")
+        cancel = QPushButton("取消")
+
+        # 连接按钮点击事件
+        ok.clicked.connect(self.accept)
+        cancel.clicked.connect(self.reject)
+
+        buttons.addWidget(ok)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
 
     def data(self):
+        """
+        返回表单数据
+
+        :return: 表单数据字典
+        """
         result = {}
         for k,w in self.values.items():
             if isinstance(w,QComboBox): result[k] = w.currentText()
@@ -45,7 +90,15 @@ class RecordDialog(QDialog):
         return result
 
 class MainWindow(QMainWindow):
+    """
+    主窗口类
+
+    :param parent: 父窗口
+    """
     def __init__(self):
+        """
+        初始化主窗口
+        """
         super().__init__()
         self.setWindowTitle("工业机器人生产管理系统")
         self.resize(1180, 760)
@@ -277,6 +330,13 @@ class MainWindow(QMainWindow):
         self.refresh_all()
 
     def table_page(self, title, columns):
+        """
+        创建表格页面
+
+        :param title: 页面标题
+        :param columns: 表格列名列表
+        :return: 页面、表格和布局
+        """
         page = QWidget(); v = QVBoxLayout(page)
         top = QHBoxLayout(); label = QLabel(title); label.setFont(QFont("Microsoft YaHei",14,QFont.Weight.Bold))
         top.addWidget(label); top.addStretch()
@@ -289,6 +349,12 @@ class MainWindow(QMainWindow):
         return page, table, v
 
     def fill(self, table, rows):
+        """
+        填充表格数据
+
+        :param table: 表格对象
+        :param rows: 数据行列表
+        """
         table.setRowCount(0)
         for row in rows:
             r = table.rowCount(); table.insertRow(r)
@@ -297,11 +363,22 @@ class MainWindow(QMainWindow):
                 table.setItem(r,c,QTableWidgetItem("" if val is None else str(val)))
 
     def selected_id(self, table):
+        """
+        获取当前选中行的ID
+
+        :param table: 表格对象
+        :return: 选中行的ID，或None
+        """
         row = table.currentRow()
         if row < 0: return None
         return int(table.item(row,0).text())
 
     def message_error(self, fn):
+        """
+        执行操作并捕获异常
+
+        :param fn: 要执行的函数
+        """
         try:
             fn()
             self.refresh_all()
@@ -309,6 +386,9 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self,"操作失败",str(e))
 
     def build_dashboard(self):
+        """
+        构建首页概览页面
+        """
         page=QWidget(); v=QVBoxLayout(page)
         title=QLabel("生产经营概览"); title.setFont(QFont("Microsoft YaHei",16,QFont.Weight.Bold)); v.addWidget(title)
         self.dashboard_text=QLabel(); self.dashboard_text.setStyleSheet("font-size:16px;line-height:2;padding:18px;background:white;border:1px solid #dce3eb;")
@@ -317,6 +397,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(page,"首页概览")
 
     def build_customers(self):
+        """
+        构建客户信息管理页面
+        """
         page,self.customer_table,v=self.table_page("客户信息管理",["编号","客户名称","联系人","联系电话","地址"])
         bar=QHBoxLayout()
         for text,fn in [("新增",self.add_customer),("修改",self.edit_customer),("删除",self.remove_customer),("刷新",self.refresh_customers)]:
@@ -324,6 +407,9 @@ class MainWindow(QMainWindow):
         bar.addStretch(); v.insertLayout(1,bar); self.tabs.addTab(page,"客户管理")
 
     def build_items(self):
+        """
+        构建产品与零部件管理页面
+        """
         page,self.item_table,v=self.table_page("产品与零部件管理",["编号","物料编码","名称","类型","规格","单位","成本"])
         bar=QHBoxLayout()
         for text,fn in [("新增",self.add_item),("修改",self.edit_item),("删除",self.remove_item),("刷新",self.refresh_items)]:
@@ -331,6 +417,9 @@ class MainWindow(QMainWindow):
         bar.addStretch(); v.insertLayout(1,bar); self.tabs.addTab(page,"产品管理")
 
     def build_orders(self):
+        """
+        构建客户订单汇总页面
+        """
         page,self.order_table,v=self.table_page("客户订单汇总",["订单号","客户","下单日期","交付日期","状态","订单金额"])
         bar=QHBoxLayout()
         for text,fn in [("新增订单",self.add_order),("刷新",self.refresh_orders)]:
@@ -338,6 +427,9 @@ class MainWindow(QMainWindow):
         bar.addStretch(); v.insertLayout(1,bar); self.tabs.addTab(page,"订单管理")
 
     def build_production(self):
+        """
+        构建生产任务管理页面
+        """
         page,self.production_table,v=self.table_page("生产任务管理",["任务号","订单明细号","产品","计划数量","完成数量","开始日期","计划完工","状态"])
         bar=QHBoxLayout()
         for text,fn in [("新增任务",self.add_production),("更新进度",self.edit_production),("刷新",self.refresh_production)]:
@@ -345,6 +437,9 @@ class MainWindow(QMainWindow):
         bar.addStretch(); v.insertLayout(1,bar); self.tabs.addTab(page,"生产管理")
 
     def build_inventory(self):
+        """
+        构建库存及安全库存预警页面
+        """
         page,self.inventory_table,v=self.table_page("库存及安全库存预警",["库存号","物料","库存数量","安全库存"])
         bar=QHBoxLayout()
         for text,fn in [("入库",lambda:self.stock("入库")),("出库",lambda:self.stock("出库")),("刷新",self.refresh_inventory)]:
@@ -352,6 +447,9 @@ class MainWindow(QMainWindow):
         bar.addStretch(); v.insertLayout(1,bar); self.tabs.addTab(page,"库存管理")
 
     def build_reports(self):
+        """
+        构建统计报表页面
+        """
         page=QWidget(); v=QVBoxLayout(page)
         title=QLabel("统计报表"); title.setFont(QFont("Microsoft YaHei",15,QFont.Weight.Bold)); v.addWidget(title)
         self.report_label=QLabel("统计信息将在此显示"); self.report_label.setStyleSheet("background:white;padding:18px;font-size:14px;")
@@ -362,10 +460,16 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(page,"数据报表")
 
     def refresh_all(self):
+        """
+        刷新所有页面数据
+        """
         self.refresh_dashboard(); self.refresh_customers(); self.refresh_items()
         self.refresh_orders(); self.refresh_production(); self.refresh_inventory(); self.refresh_reports()
 
     def refresh_dashboard(self):
+        """
+        刷新仪表盘数据
+        """
         x=db.fetch_one("""SELECT
           (SELECT COUNT(*) FROM sales_order) orders,
           (SELECT COUNT(*) FROM production_order) tasks,
@@ -377,25 +481,43 @@ class MainWindow(QMainWindow):
         )
 
     def refresh_customers(self):
+        """
+        刷新客户管理数据
+        """
         self.fill(self.customer_table,db.fetch_all("SELECT customer_id,customer_name,contact,phone,address FROM customer ORDER BY customer_id"))
 
     def refresh_items(self):
+        """
+        刷新产品与零部件管理数据
+        """
         self.fill(self.item_table,db.fetch_all("SELECT item_id,item_code,item_name,item_type,specification,unit,unit_cost FROM item ORDER BY item_id"))
 
     def refresh_orders(self):
+        """
+        刷新订单管理数据
+        """
         self.fill(self.order_table,db.fetch_all("SELECT order_id,customer_name,order_date,delivery_date,status,printf('%.2f',total_amount) FROM v_order_summary ORDER BY order_id DESC"))
 
     def refresh_production(self):
+        """
+        刷新生产管理数据
+        """
         self.fill(self.production_table,db.fetch_all("""SELECT p.production_id,p.detail_id,i.item_name,p.planned_quantity,
           p.completed_quantity,p.start_date,p.plan_end_date,p.status
           FROM production_order p JOIN order_detail d ON p.detail_id=d.detail_id
           JOIN item i ON d.item_id=i.item_id ORDER BY p.production_id DESC"""))
 
     def refresh_inventory(self):
+        """
+        刷新库存管理数据
+        """
         self.fill(self.inventory_table,db.fetch_all("""SELECT v.inventory_id,i.item_name,v.quantity,v.safety_stock
           FROM inventory v JOIN item i ON v.item_id=i.item_id ORDER BY i.item_name"""))
 
     def refresh_reports(self):
+        """
+        刷新数据报表
+        """
         a=db.fetch_one("SELECT COALESCE(SUM(quantity*unit_price),0) amount FROM order_detail")["amount"]
         p=db.fetch_one("SELECT COALESCE(SUM(planned_quantity),0) planned,COALESCE(SUM(completed_quantity),0) done FROM production_order")
         warnings=db.fetch_all("""SELECT i.item_name,v.quantity,v.safety_stock FROM inventory v JOIN item i ON i.item_id=v.item_id
@@ -405,10 +527,16 @@ class MainWindow(QMainWindow):
         self.report_label.setText(f"订单总金额：¥{a:,.2f}\n生产计划总量：{p['planned']}\n累计完工数量：{p['done']}\n生产完成率：{rate:.1f}%\n库存预警：{warning_text}")
 
     def add_customer(self):
+        """
+        新增客户
+        """
         d=RecordDialog("新增客户",[("name","客户名称","text",None),("contact","联系人","text",None),("phone","电话","text",None),("address","地址","text",None)],self)
         if d.exec():
             x=d.data(); self.message_error(lambda:db.add_customer(x["name"],x["contact"],x["phone"],x["address"]))
     def edit_customer(self):
+        """
+        修改客户
+        """
         i=self.selected_id(self.customer_table)
         if not i: return QMessageBox.information(self,"提示","请先选择客户")
         row=db.fetch_one("SELECT * FROM customer WHERE customer_id=?",(i,))
@@ -417,13 +545,22 @@ class MainWindow(QMainWindow):
         if d.exec():
             x=d.data(); self.message_error(lambda:db.update_customer(i,x["name"],x["contact"],x["phone"],x["address"]))
     def remove_customer(self):
+        """
+        删除客户
+        """
         i=self.selected_id(self.customer_table)
         if i: self.message_error(lambda:db.delete_customer(i))
     def add_item(self):
+        """
+        新增物料
+        """
         d=RecordDialog("新增物料",[("code","编码","text",None),("name","名称","text",None),("kind","类型","combo",["产品","自制件","外购件","原材料"]),("spec","规格","text",None),("unit","单位","text",None),("cost","单位成本","float",None)],self)
         if d.exec():
             x=d.data(); self.message_error(lambda:db.add_item(x["code"],x["name"],x["kind"],x["spec"],x["unit"] or "件",x["cost"]))
     def edit_item(self):
+        """
+        修改物料
+        """
         i=self.selected_id(self.item_table)
         if not i: return QMessageBox.information(self,"提示","请先选择物料")
         row=db.fetch_one("SELECT * FROM item WHERE item_id=?",(i,))
@@ -436,9 +573,15 @@ class MainWindow(QMainWindow):
         if d.exec():
             x=d.data(); self.message_error(lambda:db.update_item(i,x["code"],x["name"],x["kind"],x["spec"],x["unit"],x["cost"]))
     def remove_item(self):
+        """
+        删除物料
+        """
         i=self.selected_id(self.item_table)
         if i: self.message_error(lambda:db.delete_item(i))
     def add_order(self):
+        """
+        新增订单
+        """
         customers=db.fetch_all("SELECT customer_id,customer_name FROM customer")
         items=db.fetch_all("SELECT item_id,item_name,unit_cost FROM item WHERE item_type='产品'")
         if not customers or not items: return QMessageBox.warning(self,"提示","请先建立客户和产品资料")
@@ -451,6 +594,9 @@ class MainWindow(QMainWindow):
             x=d.data(); cid=int(x["customer"].split(" - ")[0]); iid=int(x["item"].split(" - ")[0])
             self.message_error(lambda:db.create_order(cid,iid,x["qty"],x["price"],x["delivery"],x["remark"]))
     def add_production(self):
+        """
+        新增生产任务
+        """
         details=db.fetch_all("""SELECT d.detail_id,i.item_name,d.quantity FROM order_detail d JOIN item i ON d.item_id=i.item_id
                                 LEFT JOIN production_order p ON p.detail_id=d.detail_id
                                 WHERE p.production_id IS NULL""")
@@ -462,6 +608,9 @@ class MainWindow(QMainWindow):
             x=d.data(); detail=int(x["detail"].split(" - ")[0])
             self.message_error(lambda:db.create_production(detail,x["qty"],x["end"]))
     def edit_production(self):
+        """
+        修改生产进度
+        """
         i=self.selected_id(self.production_table)
         if not i: return QMessageBox.information(self,"提示","请先选择生产任务")
         row=db.fetch_one("SELECT * FROM production_order WHERE production_id=?",(i,))
@@ -470,6 +619,9 @@ class MainWindow(QMainWindow):
         if d.exec():
             x=d.data(); self.message_error(lambda:db.update_production(i,x["done"],x["status"]))
     def stock(self,kind):
+        """
+        库存操作
+        """
         items=db.fetch_all("SELECT item_id,item_name FROM item WHERE item_type<>'产品'")
         if not items: return
         d=RecordDialog(kind+"操作",[("item","物料","combo",[f"{r['item_id']} - {r['item_name']}" for r in items]),
@@ -478,6 +630,9 @@ class MainWindow(QMainWindow):
             x=d.data(); iid=int(x["item"].split(" - ")[0])
             self.message_error(lambda:db.add_inventory_transaction(iid,kind,x["qty"],x["note"]))
     def export_orders(self):
+        """
+        导出订单报表
+        """
         path,_=QFileDialog.getSaveFileName(self,"导出订单报表","订单报表.csv","CSV 文件 (*.csv)")
         if not path: return
         rows=db.fetch_all("SELECT * FROM v_order_summary ORDER BY order_id")
